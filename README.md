@@ -1,4 +1,4 @@
-# NBA 로스터의 역할 다양성과 팀 Net rating: 2024–25 정규시즌 30개 팀 탐색적 분석
+# NBA 로스터의 역할 다양성과 팀 Net rating: 2024–25·2025–26 정규시즌 분석
 
 신건렬 (가천대학교 응용통계학과, 202232033)
 
@@ -8,16 +8,20 @@
 ## 1. 원자료 내려받기
 
 Basketball-Reference의 각 페이지에서 표 위의 **Share & Export → Get table as CSV (for Excel)** 를 눌러
-CSV 내용을 아래 이름으로 `Input_data/raw/` 폴더에 저장한다. Excel에서 열어 다시 저장하지 않는다.
+CSV 내용을 아래 이름으로 `Input_data/raw/` 폴더에 저장한다(두 시즌, 파일 6개). Excel에서 열어 다시 저장하지 않는다.
 
 | 파일 이름 | 페이지 | 표 |
 |---|---|---|
 | `advanced.csv` | https://www.basketball-reference.com/leagues/NBA_2025_advanced.html | Advanced |
 | `per_game.csv` | https://www.basketball-reference.com/leagues/NBA_2025_per_game.html | Per Game |
 | `team_rating.csv` | https://www.basketball-reference.com/leagues/NBA_2025_ratings.html | Team Ratings |
+| `advanced_2026.csv` | https://www.basketball-reference.com/leagues/NBA_2026_advanced.html | Advanced |
+| `per_game_2026.csv` | https://www.basketball-reference.com/leagues/NBA_2026_per_game.html | Per Game |
+| `team_rating_2026.csv` | https://www.basketball-reference.com/leagues/NBA_2026_ratings.html | Team Ratings |
 
-논문 분석에 쓴 파일은 2026년 6월 2–3일에 내려받았다.
-코드가 행 수와 변수 합계를 비교해, 내려받은 자료가 그때와 같은지 알려 준다.
+논문 분석에 쓴 2024–25 파일은 2026년 6월 2–3일에, 2025–26 파일은 2026년 11월 30일에 내려받았다.
+역할은 2024–25 자료로 정의하고, 2025–26 선수는 같은 정의로 분류한다.
+코드가 시즌마다 행 수와 변수 합계를 비교해, 내려받은 자료가 그때와 같은지 알려 준다.
 
 ## 2. 실행하기
 
@@ -31,9 +35,9 @@ CSV 내용을 아래 이름으로 `Input_data/raw/` 폴더에 저장한다. Exce
 ```
 Code/run_all_analysis.Rmd          분석 전체 (논문 순서: 자료 → 방법 → 결과 → 원고 대조)
 Codebook_for_input_data/codebook.csv  사용 변수와 파생 변수 설명
-Input_data/raw/                    원자료 3개 (직접 내려받음, 저장소에 없음)
+Input_data/raw/                    원자료 6개 (두 시즌 × 3개, 직접 내려받음, 저장소에 없음)
 Input_data/processed/              코드가 만드는 추출·분석용 자료
-Other Material/tables/             표 (Table 1, 2, S1–S6, 검정력)
+Other Material/tables/             표 (Table 1, 2, S1–S7, 검정력)
 Other Material/figures/            그림 (Figure 1, 2, S1)
 ```
 
@@ -41,3 +45,6 @@ Other Material/figures/            그림 (Figure 1, 2, S1)
 
 Sports Reference LLC. (2025). 2024–25 NBA season summary [Data set]. Basketball-Reference.com.
 https://www.basketball-reference.com/leagues/NBA_2025.html
+
+Sports Reference LLC. (2026). 2025–26 NBA season summary [Data set]. Basketball-Reference.com.
+https://www.basketball-reference.com/leagues/NBA_2026.html
