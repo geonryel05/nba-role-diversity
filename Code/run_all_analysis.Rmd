@@ -43,7 +43,7 @@ options(width = 110, scipen = 999)
    - 작업 폴더(working directory)는 따로 정하지 않아도 된다.
    - 필요한 패키지(ggplot2, ggrepel)가 없으면 0절에서 자동으로 설치한다.
 4. 1–2분 뒤 같은 폴더에 `run_all_analysis.html`이 생긴다.
-   - 맨 아래 **8절 표의 모든 행이 `TRUE`이면** 원고와 같은 결과가 나온 것이다.
+   - 맨 아래 **9절 표의 모든 행이 `TRUE`이면** 원고와 같은 결과가 나온 것이다.
 
 **읽는 법**
 
@@ -79,11 +79,15 @@ options(width = 110, scipen = 999)
 | 1. 자료 준비 | 방법 › 자료 출처 | 원자료 확인, 사용 변수 추출 |
 | 2. 분석 대상 | 방법 › 분석 대상 선정 | Table S1 |
 | 3. 역할 분류 | 방법 › 선수 역할 분류 | Table S2, Figure S1, Table S3, 2025–26 분류 |
-| 4. 팀 변수 | 방법 › 변수 | 분석용 팀 자료 |
-| 5. 결과 ① | 결과 › 분석 대상 | Table 1 |
-| 6. 결과 ② | 결과 › 주 결과 | Table 2, Figure 1, 2 |
-| 7. 결과 ③ | 결과 › 추가 분석 | Table S4, S5, S6, S7, 검정력 |
-| 8. 원고 대조 | — | 원고 숫자와 자동 비교 |
+| 4. 팀 변수 | 방법 › 변수 | 분석용 팀-시즌 자료 (두 시즌) |
+| 5. 결과 ① | 결과 › 분석 대상 (주 분석: 2024–25) | Table 1 |
+| 6. 결과 ② | 결과 › 주 결과 (2024–25) | Table 2, Figure 1, 2 |
+| 7. 결과 ③ | 결과 › 추가 분석 (2024–25) | Table S4, S5, S6, 검정력 |
+| 8. 결과 ④ | 결과 › 재현 분석 (2025–26, 두 시즌 합) | Table 3, Table S7 |
+| 9. 원고 대조 | — | 원고 숫자와 자동 비교 |
+
+주 분석(5–7절)은 사전에 정한 대로 2024–25 30개 팀으로 하고, 같은 명세를 2025–26에 다시 적용한 재현 분석과
+두 시즌을 합친 분석(시즌 고정효과, 팀 군집 표준오차)은 8절에서 따로 제시한다.
 
 ---
 
@@ -961,13 +965,38 @@ head(dat[, c("Season", "Team", "NRtg", "TotalPlayers", "RoleDiversity")], 5)
 
 ---
 
+# 주 분석 자료 지정
+
+주 분석(5–7절)은 사전에 정한 대로 **2024–25 정규시즌 30개 팀**으로 한다.
+2025–26 재현 분석과 두 시즌을 합친 분석은 8절에서 따로 한다.
+
+```{r main-sample}
+# 두 시즌 자료는 dat_all에 보관하고, 5–7절의 dat는 2024–25 30개 팀만 쓴다
+dat_all <- dat
+
+dat <- dat_all[dat_all$Season == "2024-25", ]
+dat$Season <- NULL
+rownames(dat) <- NULL
+
+stints <- ts[["2024-25"]]$stints
+
+# [확인용] 오류 없이 지나가면 넘어가도 됨
+stopifnot(nrow(dat) == 30, nrow(stints) == 387)
+```
+
+---
+
+
 # 5. 결과 ① 분석 대상 (Table 1)
 
 ```{r tab1}
+# 승률 .500 이상 / 미만 (기술 목적)
+dat$Group <- ifelse(dat$WinPct >= 0.5, "hi", "lo")
 # [확인용] 오류 없이 지나가면 넘어가도 됨
 stopifnot(all(dat$W + dat$L == 82))
 
-in_s <- function(s) dat$Season == s
+n_hi <- sum(dat$Group == "hi")
+n_lo <- sum(dat$Group == "lo")
 
 # t1_row(): 표의 한 줄 (v = 변수, d = 소수 자릿수, 비중은 %로)
 t1_row <- function(label, v = NULL, d = NULL) {
@@ -981,12 +1010,12 @@ t1_row <- function(label, v = NULL, d = NULL) {
   c(label,
     mean_sd(x, d),
     med_range(x, d),
-    mean_sd(x[in_s("2024-25")], d),
-    mean_sd(x[in_s("2025-26")], d))
+    mean_sd(x[dat$Group == "hi"], d),
+    mean_sd(x[dat$Group == "lo"], d))
 }
 
 rows <- list(
-  c("팀-시즌 수, n", "60", "", "30", "30"),
+  c("팀 수, n", "30", "", as.character(n_hi), as.character(n_lo)),
 
   t1_row("Team performance (100포제션당)"),
   t1_row("Net rating (NRtg)",       "NRtg",   2),
@@ -1020,16 +1049,16 @@ tab1 <- as.data.frame(do.call(rbind, rows), stringsAsFactors = FALSE)
 
 names(tab1) <- c(
   "특성",
-  "전체 (N = 60) 평균 (SD)",
+  "전체 (N = 30) 평균 (SD)",
   "전체 중앙값 [최소, 최대]",
-  "2024–25 (n = 30) 평균 (SD)",
-  "2025–26 (n = 30) 평균 (SD)"
+  paste0("승률 ≥ .500 (n = ", n_hi, ") 평균 (SD)"),
+  paste0("승률 < .500 (n = ", n_lo, ") 평균 (SD)")
 )
 
 save_csv(tab1, "Table1_team_characteristics.csv")
 ```
 
-**Table 1. 분석 대상 NBA 팀-시즌의 특성, 2024–25·2025–26 정규시즌 (전체 및 시즌별)**
+**Table 1. 분석 대상 NBA 30개 팀의 특성, 2024–25 정규시즌 (전체 및 승률 집단별)**
 
 ```{r tab1-show, echo = FALSE}
 show_table(tab1)
@@ -1044,7 +1073,7 @@ show_table(tab1)
 ## 6-1. 회귀모형
 
 모형 1은 Net rating ~ Role diversity, 모형 2는 Net rating ~ 네 역할의 비중(기준: Low-usage role player)이다.
-두 모형 모두 시즌 고정효과(2025–26 시즌 더미)를 넣는다. 계수는 다양성 0.1 nat당, 비중 10%p당으로 나타낸다.
+계수는 다양성 0.1 nat당, 비중 10%p당으로 나타낸다.
 
 ```{r models}
 # 기준 범주(LowUsageRole)를 뺀 네 역할
@@ -1063,18 +1092,16 @@ for (r in roles4) {
 }
 
 
-# ---- 모형식 (모두 시즌 고정효과 포함) ----
+# ---- 모형식 ----
 
-f0  <- NRtg ~ Season                                                 # 비교 기준: 시즌 평균
-f1  <- NRtg ~ Div01 + Season                                         # 모형 1
-f2  <- reformulate(c(paste0(roles4, "_10"), "Season"), "NRtg")       # 모형 2
-f1m <- NRtg ~ Div01_min + Season                                     # 모형 1m (출전시간 기준)
-f2m <- reformulate(c(paste0(roles4, "_min_10"), "Season"), "NRtg")   # 모형 2m (출전시간 기준)
+f1  <- NRtg ~ Div01                                     # 모형 1
+f2  <- reformulate(paste0(roles4, "_10"), "NRtg")       # 모형 2
+f1m <- NRtg ~ Div01_min                                 # 모형 1m (출전시간 기준)
+f2m <- reformulate(paste0(roles4, "_min_10"), "NRtg")   # 모형 2m (출전시간 기준)
 
 
 # ---- 적합 ----
 
-m0  <- lm(f0,  data = dat)
 m1  <- lm(f1,  data = dat)
 m2  <- lm(f2,  data = dat)
 m1m <- lm(f1m, data = dat)
@@ -1087,31 +1114,23 @@ summary(m2)
 ## 6-2. 예측력과 모형 적합도
 
 ```{r fit-stats}
-# 역할 변수의 설명력: 시즌만 넣은 모형(m0)과 비교한 F검정 (부분 F검정)
-#   시즌별 Net rating 평균이 0이라 시즌 효과는 거의 없다
-partial_F <- function(m) {
-  a <- anova(m0, m)
-  c(F = a$F[2], p = a$`Pr(>F)`[2], df1 = a$Df[2], df2 = a$Res.Df[2])
-}
-
-# leave-one-team-out 교차검증 RMSE
-#   같은 팀의 두 시즌을 함께 빼고 적합 → 빠진 팀의 두 시즌 예측, 30번 반복 (작을수록 좋음)
+# leave-one-out 교차검증 RMSE
+#   팀 하나를 빼고 적합 → 빠진 팀 예측, 30번 반복 (작을수록 좋음)
 loo_rmse <- function(formula) {
-  e <- unlist(lapply(sort(unique(dat$Team)), function(tm) {
-    out <- dat$Team == tm
-    fit <- lm(formula, data = dat[!out, ])
-    dat$NRtg[out] - predict(fit, newdata = dat[out, , drop = FALSE])
-  }))
+  e <- sapply(seq_len(nrow(dat)), function(i) {
+    fit <- lm(formula, data = dat[-i, ])
+    dat$NRtg[i] - predict(fit, newdata = dat[i, , drop = FALSE])
+  })
   sqrt(mean(e^2))
 }
 
-# 비교 기준: 시즌 평균만 쓴 모형
-rmse_null <- loo_rmse(f0)
+# 비교 기준: 평균만 쓴 모형
+rmse_null <- loo_rmse(NRtg ~ 1)
 
 # 모형 하나의 적합도 요약
 fitstat <- function(m, f, model) {
   s  <- summary(m)
-  pf <- partial_F(m)
+  fs <- s$fstatistic
 
   data.frame(
     Model           = model,
@@ -1119,7 +1138,7 @@ fitstat <- function(m, f, model) {
     R2              = s$r.squared,
     Adj_R2          = s$adj.r.squared,
     Residual_SD     = s$sigma,
-    F_p             = unname(pf["p"]),
+    F_p             = pf(fs[1], fs[2], fs[3], lower.tail = FALSE),
     LOOCV_RMSE      = loo_rmse(f),
     LOOCV_RMSE_null = rmse_null,
     row.names       = NULL
@@ -1157,11 +1176,10 @@ save_csv(rbind(tidy(m1, "M1"), tidy(m2, "M2")), "Table2_main_models.csv")
 
 # ---- 원고 모양의 표 만들기 ----
 
-# 계수 줄: 추정치 | 95% CI | p (시즌 고정효과 줄은 표에서 뺀다)
+# 계수 줄: 추정치 | 95% CI | p
 coef_lines <- function(m, labels) {
   s  <- summary(m)$coefficients
-  s  <- s[!grepl("^Season", rownames(s)), , drop = FALSE]
-  ci <- confint(m)[rownames(s), , drop = FALSE]
+  ci <- confint(m)
 
   data.frame(항       = labels,
              추정치   = num(s[, 1], 2),
@@ -1181,12 +1199,12 @@ fit_lines <- function(fa, fb, a, b) {
 
   data.frame(
     항 = c(
-      paste0("n (팀-시즌 수) — ", a, " / ", b),
+      paste0("n (팀 수) — ", a, " / ", b),
       paste0("R² / 수정 R² — ", a),
       paste0("R² / 수정 R² — ", b),
       paste0("잔차 SD (100포제션당 점수) — ", a, " / ", b),
-      paste0("역할 변수 F검정 p — ", a, " / ", b),
-      paste0("Leave-one-team-out RMSE (시즌 평균만 쓴 모형: ", num(rmse_null, 2), ") — ", a, " / ", b)
+      paste0("전체 F검정 p — ", a, " / ", b),
+      paste0("Leave-one-out RMSE (평균만 쓴 모형: ", num(rmse_null, 2), ") — ", a, " / ", b)
     ),
     추정치 = c(
       paste0(fa$n, " / ", fb$n),
@@ -1219,46 +1237,24 @@ tab2 <- rbind(
 ```{r robust}
 # ---- 견고성 점검 (결과 › 추가 분석) ----
 
-# (1) 부트스트랩: 팀을 5,000번 복원추출(한 팀의 두 시즌을 함께)해 모형 1 기울기의 95% 구간
-teams_u <- sort(unique(dat$Team))
-rows_of <- split(seq_len(nrow(dat)), dat$Team)[teams_u]
-
+# (1) 부트스트랩: 팀을 5,000번 복원추출해 모형 1 기울기의 95% 구간
 set.seed(123)
 boot_b <- replicate(5000, {
-  i <- unlist(rows_of[sample(length(teams_u), replace = TRUE)], use.names = FALSE)
-  coef(lm(f1, data = dat[i, ]))["Div01"]
+  i <- sample(nrow(dat), replace = TRUE)
+  coef(lm(f1, data = dat[i, ]))[2]
 })
 boot_ci <- quantile(boot_b, c(0.025, 0.975))
 
-# (2) 팀 단위 군집 표준오차 (같은 팀의 두 시즌이 독립이 아닐 수 있으므로)
-cluster_se <- function(m, cl) {
-  X  <- model.matrix(m)
-  u  <- residuals(m)
-  n  <- nrow(X); k <- ncol(X); G <- length(unique(cl))
-  bread <- solve(crossprod(X))
-  meat  <- Reduce(`+`, lapply(split(seq_len(n), cl), function(i) {
-    g <- crossprod(X[i, , drop = FALSE], u[i])
-    g %*% t(g)
-  }))
-  V <- (G / (G - 1)) * ((n - 1) / (n - k)) * bread %*% meat %*% bread
-  sqrt(diag(V))
-}
-se_cl  <- cluster_se(m1, dat$Team)["Div01"]
-ci_cl  <- coef(m1)["Div01"] + c(-1, 1) * qt(0.975, length(teams_u) - 1) * se_cl
-p_cl   <- 2 * pt(abs(coef(m1)["Div01"] / se_cl), length(teams_u) - 1, lower.tail = FALSE)
-
-# (3) Spearman 순위상관 (두 시즌 합쳐서)
+# (2) Spearman 순위상관
 sp <- cor.test(dat$RoleDiversity, dat$NRtg, method = "spearman", exact = FALSE)
 
-# (4) 영향점: 다양성이 가장 낮은 팀-시즌을 빼고 다시 적합
-low_row  <- which.min(dat$RoleDiversity)
-low_team <- paste(dat$Team[low_row], dat$Season[low_row])
-m1_drop  <- lm(f1, data = dat[-low_row, ])
+# (3) 영향점: 다양성이 가장 낮은 팀(보스턴)을 빼고 다시 적합
+low_team <- dat$Team[which.min(dat$RoleDiversity)]
+m1_drop  <- lm(f1, data = dat[dat$Team != low_team, ])
 
-# (5) 다중공선성: 분산팽창계수(VIF, 시즌 더미 제외)
+# (4) 다중공선성: 분산팽창계수(VIF)
 vif <- function(m) {
   X <- model.matrix(m)[, -1]
-  X <- X[, !grepl("^Season", colnames(X)), drop = FALSE]
   sapply(colnames(X), function(v) {
     r2 <- summary(lm(X[, v] ~ X[, colnames(X) != v]))$r.squared
     1 / (1 - r2)
@@ -1267,31 +1263,28 @@ vif <- function(m) {
 
 extra <- data.frame(
   Statistic = c("M1 bootstrap CI low", "M1 bootstrap CI high",
-                "M1 cluster-robust SE", "M1 cluster-robust CI low",
-                "M1 cluster-robust CI high", "M1 cluster-robust p",
                 "Spearman rho", "Spearman p",
                 paste("VIF M2", labels4),
                 paste("VIF M2-min", labels4),
                 paste("M1 without", low_team, c("slope", "CI low", "CI high", "p"))),
   Value = c(boot_ci,
-            se_cl, ci_cl, p_cl,
             sp$estimate, sp$p.value,
             vif(m2),
             vif(m2m),
-            coef(m1_drop)["Div01"], confint(m1_drop)["Div01", ],
-            summary(m1_drop)$coefficients["Div01", 4])
+            coef(m1_drop)[2], confint(m1_drop)[2, ],
+            summary(m1_drop)$coefficients[2, 4])
 )
 
 save_csv(extra, "Table2_robustness_checks.csv")
 ```
 
-**Table 2. Role diversity·Role composition과 팀 Net rating의 연관성 (OLS, 시즌 고정효과, N = 60 팀-시즌)**
+**Table 2. Role diversity·Role composition과 팀 Net rating의 연관성 (OLS, N = 30팀, 2024–25)**
 
 ```{r tab2-show, echo = FALSE}
 show_table(tab2)
 ```
 
-주: 결과변수는 Net rating(100포제션당 점수), CI는 t 기반 95% 신뢰구간. 시즌 고정효과 계수는 표에서 뺐다.
+주: 결과변수는 Net rating(100포제션당 점수), CI는 t 기반 95% 신뢰구간.
 
 ## 6-4. Figure 1
 
@@ -1302,24 +1295,14 @@ ci1 <- confint(m1)
 # 좌표를 15자리 유효숫자로 맞춰 언제 실행해도 같은 그림이 나오게 한다
 plot_dat <- data.frame(
   Team          = dat$Team,
-  Season        = dat$Season,
   RoleDiversity = signif(dat$RoleDiversity, 15),
   NRtg          = dat$NRtg
 )
 
 fig1_caption <- sprintf(
-  "n = 60 team-seasons; per +0.1 nat (season fixed effects): %.1f (95%% CI %.1f to %.1f); R2 = %.3f",
-  coef(m1)["Div01"], ci1["Div01", 1], ci1["Div01", 2], summary(m1)$r.squared
+  "n = 30 teams; per +0.1 nat: %.1f (95%% CI %.1f to %.1f); R2 = %.3f",
+  coef(m1)[2], ci1[2, 1], ci1[2, 2], summary(m1)$r.squared
 )
-
-# 회귀선: 시즌 고정효과 모형의 기울기 (두 시즌의 Net rating 평균이 모두 0이라 선 하나로 그린다)
-line_x <- seq(min(dat$RoleDiversity), max(dat$RoleDiversity), length.out = 100)
-line_d <- data.frame(RoleDiversity = line_x, Div01 = line_x * 10,
-                     Season = factor("2024-25", levels = seasons_all))
-pr     <- predict(m1, newdata = line_d, interval = "confidence")
-line_d$fit <- pr[, "fit"] + coef(m1)["Season2025-26"] / 2
-line_d$lo  <- pr[, "lwr"] + coef(m1)["Season2025-26"] / 2
-line_d$hi  <- pr[, "upr"] + coef(m1)["Season2025-26"] / 2
 
 p1 <- ggplot(plot_dat, aes(RoleDiversity, NRtg)) +
 
@@ -1327,42 +1310,37 @@ p1 <- ggplot(plot_dat, aes(RoleDiversity, NRtg)) +
   geom_hline(yintercept = 0, linetype = "dotted", colour = "grey50") +
 
   # 회귀선과 95% 신뢰구간
-  geom_ribbon(data = line_d, aes(x = RoleDiversity, ymin = lo, ymax = hi),
-              inherit.aes = FALSE, fill = "#e74c3c", alpha = 0.18) +
-  geom_line(data = line_d, aes(x = RoleDiversity, y = fit),
-            inherit.aes = FALSE, colour = "#e74c3c", linewidth = 0.9) +
+  geom_smooth(method = "lm", formula = y ~ x,
+              colour = "#e74c3c", fill = "#e74c3c",
+              alpha = 0.18, se = TRUE) +
 
-  # 팀-시즌 하나 = 점 하나 (시즌별 모양)
-  geom_point(aes(shape = Season, colour = Season), size = 2.3) +
-  scale_colour_manual(values = c("#2c3e50", "#e67e22")) +
-  scale_shape_manual(values = c(16, 17)) +
+  # 팀 하나 = 점 하나
+  geom_point(size = 2.5, colour = "#2c3e50") +
 
   # 팀 약어 (겹치지 않게)
   ggrepel::geom_text_repel(aes(label = Team),
-                           size = 2.1, colour = "grey35", seed = 1,
-                           min.segment.length = 0.3, segment.colour = "grey70",
-                           max.overlaps = 30) +
+                           size = 2.4, colour = "grey35", seed = 1,
+                           min.segment.length = 0.3, segment.colour = "grey70") +
 
-  labs(title   = "Role diversity and team net rating, NBA 2024-25 and 2025-26",
+  labs(title   = "Role diversity and team net rating, NBA 2024-25",
        x       = "Role diversity (Shannon H', nats)",
        y       = "Net rating (points per 100 possessions)",
-       colour  = "Season", shape = "Season",
        caption = fig1_caption) +
 
   theme_minimal(base_size = 11) +
-  theme(plot.title = element_text(face = "bold"), legend.position = "bottom")
+  theme(plot.title = element_text(face = "bold"))
 
 ggsave(file.path(fig_dir, "Figure1_role_diversity_vs_net_rating.png"),
-       p1, width = 6.6, height = 5.0, dpi = 200)
+       p1, width = 6.4, height = 4.6, dpi = 200)
 ```
 
-**Figure 1. Role diversity와 팀 Net rating, NBA 2024–25·2025–26**
+**Figure 1. Role diversity와 팀 Net rating, NBA 2024–25**
 
 ```{r fig1-show, echo = FALSE, out.width = "80%"}
 knitr::include_graphics(file.path(fig_dir, "Figure1_role_diversity_vs_net_rating.png"))
 ```
 
-주: 점 하나가 한 팀-시즌, 음영은 95% 신뢰구간.
+주: 점 하나가 한 팀, 음영은 95% 신뢰구간.
 
 ## 6-5. Figure 2
 
@@ -1370,15 +1348,13 @@ knitr::include_graphics(file.path(fig_dir, "Figure1_role_diversity_vs_net_rating
 # 모형 2(인원 기준)와 모형 2m(출전시간 기준)의 계수와 95% CI
 ci2  <- confint(m2)
 ci2m <- confint(m2m)
-t2   <- paste0(roles4, "_10")
-t2m  <- paste0(roles4, "_min_10")
 
 f2d <- rbind(
-  data.frame(Role = labels4, est = coef(m2)[t2],
-             lo = ci2[t2, 1], hi = ci2[t2, 2],
+  data.frame(Role = labels4, est = coef(m2)[-1],
+             lo = ci2[-1, 1], hi = ci2[-1, 2],
              Weight = "Player count (primary)"),
-  data.frame(Role = labels4, est = coef(m2m)[t2m],
-             lo = ci2m[t2m, 1], hi = ci2m[t2m, 2],
+  data.frame(Role = labels4, est = coef(m2m)[-1],
+             lo = ci2m[-1, 1], hi = ci2m[-1, 2],
              Weight = "Minutes played (sensitivity)")
 )
 
@@ -1387,8 +1363,9 @@ f2d$Weight <- factor(f2d$Weight,
                      levels = c("Player count (primary)", "Minutes played (sensitivity)"))
 
 fig2_caption <- sprintf(
-  "n = 60 team-seasons, season fixed effects. Player count: R2 = %.2f. Minutes: R2 = %.2f.",
-  summary(m2)$r.squared, summary(m2m)$r.squared
+  "n = 30 teams. Player count: R2 = %.2f, adj. R2 = %.2f. Minutes: R2 = %.2f, adj. R2 = %.2f.",
+  summary(m2)$r.squared,  summary(m2)$adj.r.squared,
+  summary(m2m)$r.squared, summary(m2m)$adj.r.squared
 )
 
 fig2_xlab <- paste0("Change in net rating per +10 percentage points of roster share\n",
@@ -1451,7 +1428,7 @@ tabS4 <- rbind(
 )
 ```
 
-**Table S4. 민감도 분석: 출전시간 기준 역할 비중과 다양성 (OLS, 시즌 고정효과, N = 60 팀-시즌)**
+**Table S4. 민감도 분석: 출전시간 기준 역할 비중과 다양성 (OLS, N = 30팀)**
 
 ```{r tabS4-show, echo = FALSE}
 show_table(tabS4)
@@ -1481,19 +1458,26 @@ coef_row <- function(m, term, label, model) {
 # ---- (1) 2차항 모형: 역U자 관계 확인 ----
 
 dat$Div_c <- dat$Div01 - mean(dat$Div01)          # 평균 중심화
-m1q <- lm(NRtg ~ Div_c + I(Div_c^2) + Season, data = dat)
+m1q <- lm(NRtg ~ Div_c + I(Div_c^2), data = dat)
 
 # 2차항을 더한 효과의 F검정
-p_quad_F <- anova(lm(NRtg ~ Div_c + Season, data = dat), m1q)$`Pr(>F)`[2]
+p_quad_F <- anova(lm(NRtg ~ Div_c, data = dat), m1q)$`Pr(>F)`[2]
 
 
-# ---- (2) 팀 BPM 통제 (4절에서 계산한 출전시간 가중 평균) ----
+# ---- (2) 팀 BPM 통제: 출전시간 가중 평균 ----
 
-# 팀 BPM과 Net rating의 상관 (0.99에 가까우면 기량 통제로 해석하기 어려움)
+bpm <- sapply(split(stints, stints$Team), function(d) {
+  weighted.mean(d$BPM, d$MP)
+})
+dat$TeamBPM <- unname(bpm[dat$Team])
+# [확인용] 오류 없이 지나가면 넘어가도 됨
+stopifnot(!anyNA(dat$TeamBPM))
+
+# 팀 BPM과 Net rating의 상관 (0.99 → 기량 통제로 해석하기 어려움)
 r_bpm_nrtg <- cor(dat$TeamBPM, dat$NRtg)
 
-m1b <- lm(NRtg ~ Div01 + TeamBPM + Season, data = dat)
-m2b <- lm(reformulate(c(paste0(roles4, "_10"), "TeamBPM", "Season"), "NRtg"), data = dat)
+m1b <- lm(NRtg ~ Div01 + TeamBPM, data = dat)
+m2b <- lm(reformulate(c(paste0(roles4, "_10"), "TeamBPM"), "NRtg"), data = dat)
 
 
 # ---- 결과 저장 ----
@@ -1539,7 +1523,7 @@ tabS5 <- rbind(
 )
 ```
 
-**Table S5. 추가 민감도 분석: 2차항 모형과 팀 BPM 통제 모형 (OLS, 시즌 고정효과, N = 60 팀-시즌)**
+**Table S5. 추가 민감도 분석: 2차항 모형과 팀 BPM 통제 모형 (OLS, N = 30팀)**
 
 ```{r tabS5-show, echo = FALSE}
 show_table(tabS5)
@@ -1550,34 +1534,24 @@ show_table(tabS5)
 ## 7-3. 군집 수를 바꾼 분석 (Table S6)
 
 ```{r tabS6}
-# 2024–25 주성분 점수에서 k만 4, 5, 6으로 바꾸어 군집하고,
-# 2025–26 선수는 같은 방식(가장 가까운 군집 중심)으로 배정한 뒤 모형 1을 다시 적합
+# 같은 선수, 같은 주성분 점수에서 k만 4, 5, 6으로 바꾸어 모형 1을 다시 적합
 S6 <- do.call(rbind, lapply(4:6, function(k) {
 
-  # 군집 다시 나누기 (2024–25)
+  # 군집 다시 나누기
   set.seed(123)
-  kk <- kmeans(scores, centers = k, nstart = 1000, iter.max = 100)
+  cl <- kmeans(scores, centers = k, nstart = 1000, iter.max = 100)$cluster
 
-  # 2025–26 배정
-  dk  <- sapply(seq_len(k), function(j) colSums((t(scores26) - kk$centers[j, ])^2))
-  c26 <- max.col(-dk, ties.method = "first")
+  # 팀별 H′ 다시 계산
+  st    <- stints
+  st$Cl <- cl[match(st$PlayerID, players$PlayerID)]
+  ck    <- as.data.frame.matrix(table(st$Team, st$Cl))
 
-  # 팀-시즌별 H′ 다시 계산
-  h_of <- function(st, ids, cl) {
-    st$Cl <- cl[match(st$PlayerID, ids)]
-    ck <- as.data.frame.matrix(table(st$Team, st$Cl))
-    data.frame(Team = rownames(ck), H = apply(ck, 1, shannon), row.names = NULL)
-  }
-  d <- rbind(
-    cbind(Season = "2024-25", h_of(smp[["2024-25"]]$stints, players$PlayerID, kk$cluster)),
-    cbind(Season = "2025-26", h_of(smp[["2025-26"]]$stints, p26$PlayerID,     c26))
-  )
-  d$Season <- factor(d$Season, levels = seasons_all)
-  d <- merge(d, dat[, c("Season", "Team", "NRtg")], by = c("Season", "Team"))
+  d <- data.frame(Team = rownames(ck), H = apply(ck, 1, shannon), row.names = NULL)
+  d <- merge(d, dat[, c("Team", "NRtg")], by = "Team")
   d$H01 <- d$H * 10
 
   # 모형 1 다시 적합
-  out <- coef_row(lm(NRtg ~ H01 + Season, data = d), "H01",
+  out <- coef_row(lm(NRtg ~ H01, data = d), "H01",
                   "Role diversity, +0.1 nat", paste0("k = ", k))
 
   out$H_mean         <- mean(d$H)
@@ -1605,7 +1579,7 @@ tabS6 <- data.frame(
 )
 ```
 
-**Table S6. 군집 수(k)에 따른 모형 1 기울기 (OLS, 시즌 고정효과, N = 60 팀-시즌)**
+**Table S6. 군집 수(k)에 따른 모형 1 기울기 (OLS, N = 30팀)**
 
 ```{r tabS6-show, echo = FALSE}
 show_table(tabS6)
@@ -1613,65 +1587,11 @@ show_table(tabS6)
 
 주: k에 따라 H′ 최댓값(ln k)이 다르다.
 
-## 7-4. 시즌별 결과 (Table S7)
-
-```{r tabS7}
-# 시즌마다 따로 적합한 모형 1, 모형 2 (시즌 고정효과 없음)와 두 시즌 합친 결과
-by_season <- function(s) {
-  d  <- dat[dat$Season == s, ]
-  a  <- lm(NRtg ~ Div01, data = d)
-  b  <- lm(reformulate(paste0(roles4, "_10"), "NRtg"), data = d)
-  fb <- summary(b)$fstatistic
-  data.frame(
-    Sample  = s,
-    n       = nrow(d),
-    M1_est  = coef(a)["Div01"],
-    M1_lo   = confint(a)["Div01", 1],
-    M1_hi   = confint(a)["Div01", 2],
-    M1_p    = summary(a)$coefficients["Div01", 4],
-    M2_R2   = summary(b)$r.squared,
-    M2_p    = pf(fb[1], fb[2], fb[3], lower.tail = FALSE),
-    row.names = NULL
-  )
-}
-
-S7 <- rbind(
-  by_season("2024-25"),
-  by_season("2025-26"),
-  data.frame(Sample = "Pooled (season FE)", n = nrow(dat),
-             M1_est = coef(m1)["Div01"],
-             M1_lo  = confint(m1)["Div01", 1], M1_hi = confint(m1)["Div01", 2],
-             M1_p   = summary(m1)$coefficients["Div01", 4],
-             M2_R2  = fits$R2[2], M2_p = fits$F_p[2], row.names = NULL)
-)
-
-save_csv(S7, "TableS7_by_season.csv")
-
-tabS7 <- data.frame(
-  표본                    = c("2024–25", "2025–26", "두 시즌 합 (시즌 고정효과)"),
-  `팀(-시즌) 수`          = S7$n,
-  `모형 1 기울기 (+0.1 nat당)` = num(S7$M1_est, 2),
-  `95% CI`                = ci_txt(S7$M1_lo, S7$M1_hi),
-  p                       = pval(S7$M1_p),
-  `모형 2 R²`             = num(S7$M2_R2, 3),
-  `모형 2 p`              = pval(S7$M2_p),
-  check.names = FALSE
-)
-```
-
-**Table S7. 시즌별 모형 1·모형 2 결과 (OLS)**
-
-```{r tabS7-show, echo = FALSE}
-show_table(tabS7)
-```
-
-주: 시즌별 모형 2의 p는 전체 F검정, 두 시즌 합의 p는 역할 변수의 F검정이다.
-
-## 7-5. 검정력
+## 7-4. 검정력
 
 ```{r power}
-# 60개 팀-시즌, 유의수준 0.05에서 검정력 80%로 검출 가능한 최소 효과크기
-#   u = 검정하는 예측변수 수, v = 잔차 자유도 (시즌 고정효과 1개 포함)
+# 30개 팀, 유의수준 0.05에서 검정력 80%로 검출 가능한 최소 효과크기
+#   u = 예측변수 수, v = 잔차 자유도 (pwr.f2.test와 같은 계산)
 power_f2 <- function(f2, u, v) {
   pf(qf(0.95, u, v), u, v, ncp = f2 * (u + v + 1), lower.tail = FALSE)
 }
@@ -1683,7 +1603,7 @@ min_f2 <- function(u, v) {
 pw <- data.frame(
   Model = c("모형 1 (예측변수 1개)", "모형 2 (예측변수 4개)"),
   u     = c(1, 4),
-  v     = c(df.residual(m1), df.residual(m2))
+  v     = c(28, 25)
 )
 
 pw$min_f2      <- mapply(min_f2, pw$u, pw$v)
@@ -1703,80 +1623,342 @@ data.frame(
 
 ---
 
-# 8. 원고 수치 대조
+# 8. 결과 ④ 재현 분석: 2025–26 시즌과 두 시즌 합
+
+주 분석과 **같은 사전 명세**(역할 분류 기준, 모형 1·2)를 2025–26 정규시즌에 다시 적용한다.
+
+- 역할: 2024–25에서 정한 역할 정의를 그대로 적용한다(3-7절, 기준 방식).
+- 2025–26 단독: 주 분석과 같은 OLS (N = 30).
+- 두 시즌 합: 60개 팀-시즌, 시즌 고정효과 포함, **팀 단위 군집 표준오차**(같은 팀의 두 시즌은 독립이 아닐 수 있다).
+- 민감도 분석: 2025–26을 그 시즌 자료만으로 다시 군집해 역할을 정한 경우(8-3절).
+
+## 8-1. 모형 적합 함수
+
+```{r repl-functions}
+# add_units(): 회귀에 쓰는 단위로 바꾼다 (6-1절과 같음)
+add_units <- function(d) {
+  d$Div01     <- d$RoleDiversity * 10
+  d$Div01_min <- d$RoleDiversity_min * 10
+  for (r in roles4) {
+    d[[paste0(r, "_10")]]     <- d[[paste0(r, "_pct")]] * 10
+    d[[paste0(r, "_min_10")]] <- d[[paste0(r, "_min_pct")]] * 10
+  }
+  d
+}
+
+# 팀 단위 군집 분산 (CR1: G/(G−1) × (n−1)/(n−k) 보정)
+vcov_cl <- function(m, cl) {
+  X <- model.matrix(m); u <- residuals(m)
+  n <- nrow(X); k <- ncol(X); G <- length(unique(cl))
+  bread <- solve(crossprod(X))
+  meat  <- Reduce(`+`, lapply(split(seq_len(n), cl), function(i) {
+    g <- crossprod(X[i, , drop = FALSE], u[i]); g %*% t(g)
+  }))
+  (G / (G - 1)) * ((n - 1) / (n - k)) * bread %*% meat %*% bread
+}
+
+# 팀 단위 leave-one-out RMSE (한 팀의 모든 시즌을 함께 뺀다)
+loo_team <- function(f, d) {
+  pred <- numeric(nrow(d))
+  for (t in unique(d$Team)) {
+    out <- d$Team == t
+    pred[out] <- predict(lm(f, data = d[!out, ]), newdata = d[out, ])
+  }
+  sqrt(mean((d$NRtg - pred)^2))
+}
+
+# fit_set(): 한 자료(d)에 모형 1·2를 적합해 비교표 한 열에 들어갈 값을 낸다
+#   pooled = TRUE  : 시즌 고정효과 + 팀 군집 표준오차 (t 분포 자유도 = 팀 수 − 1)
+#   pooled = FALSE : 주 분석과 같은 보통 OLS
+fit_set <- function(d, pooled = FALSE, label) {
+  fe  <- if (pooled) "Season" else NULL
+  g1  <- reformulate(c("Div01", fe), "NRtg")
+  g2  <- reformulate(c(paste0(roles4, "_10"), fe), "NRtg")
+  g0  <- if (pooled) NRtg ~ Season else NRtg ~ 1
+  a   <- lm(g1, data = d)
+  b   <- lm(g2, data = d)
+
+  terms <- c("Div01", paste0(roles4, "_10"))
+  if (pooled) {
+    G  <- length(unique(d$Team)); dfr <- G - 1
+    Va <- vcov_cl(a, d$Team); Vb <- vcov_cl(b, d$Team)
+  } else {
+    dfr <- NULL; Va <- vcov(a); Vb <- vcov(b)
+  }
+  row_of <- function(m, V, v, df) {
+    est <- unname(coef(m)[v]); se <- sqrt(V[v, v])
+    df  <- if (is.null(df)) df.residual(m) else df
+    q   <- qt(0.975, df)
+    data.frame(Term = v, Estimate = est, CI_low = est - q * se, CI_high = est + q * se,
+               p = 2 * pt(abs(est / se), df, lower.tail = FALSE))
+  }
+  co <- rbind(row_of(a, Va, "Div01", dfr),
+              do.call(rbind, lapply(paste0(roles4, "_10"), function(v) row_of(b, Vb, v, dfr))))
+
+  # 모형 2 역할 변수의 결합 검정
+  #   보통 OLS: 전체 F검정 / 두 시즌 합: 군집 분산을 쓴 Wald 검정 (F(4, G − 1))
+  r4 <- paste0(roles4, "_10")
+  if (pooled) {
+    W   <- t(coef(b)[r4]) %*% solve(Vb[r4, r4]) %*% coef(b)[r4]
+    p2  <- pf(as.numeric(W) / 4, 4, dfr, lower.tail = FALSE)
+  } else {
+    fs  <- summary(b)$fstatistic
+    p2  <- pf(fs[1], fs[2], fs[3], lower.tail = FALSE)
+  }
+
+  list(label = label, n = nrow(d), coefs = co,
+       H_mean = mean(d$RoleDiversity), H_sd = sd(d$RoleDiversity),
+       NRtg_sd = sd(d$NRtg),
+       R2_1 = summary(a)$r.squared, R2_2 = summary(b)$r.squared, p2 = unname(p2),
+       rmse0 = loo_team(g0, d), rmse1 = loo_team(g1, d), rmse2 = loo_team(g2, d))
+}
+```
+
+## 8-2. 2024–25 · 2025–26 · 두 시즌 합 비교 (Table 3)
+
+```{r replication}
+d25 <- add_units(dat_all[dat_all$Season == "2024-25", ])
+d26 <- add_units(dat_all[dat_all$Season == "2025-26", ])
+dpo <- add_units(dat_all)
+
+R25 <- fit_set(d25, FALSE, "2024-25 (main)")
+R26 <- fit_set(d26, FALSE, "2025-26 (replication)")
+RPO <- fit_set(dpo, TRUE,  "Pooled (season FE, team-clustered SE)")
+
+# [확인용] 2024–25 열은 주 분석(6절)과 같아야 한다
+stopifnot(abs(R25$coefs$Estimate[1] - coef(m1)["Div01"]) < 1e-10,
+          abs(R25$R2_2 - summary(m2)$r.squared) < 1e-10)
+
+rep_long <- do.call(rbind, lapply(list(R25, R26, RPO), function(R) {
+  cbind(Sample = R$label, n = R$n, R$coefs,
+        M1_R2 = R$R2_1, M2_R2 = R$R2_2, M2_joint_p = R$p2,
+        LOO_RMSE_null = R$rmse0, LOO_RMSE_M1 = R$rmse1, LOO_RMSE_M2 = R$rmse2)
+}))
+save_csv(rep_long, "Table3_replication.csv")
+
+# ---- 원고 모양의 표 ----
+cell_ci <- function(R, i) {
+  x <- R$coefs[i, ]
+  paste0(num(x$Estimate, 2), " (", num(x$CI_low, 2), ", ", num(x$CI_high, 2), ")")
+}
+col_of <- function(R) c(
+  as.character(R$n),
+  paste0(num(R$H_mean, 2), " (", num(R$H_sd, 2), ")"),
+  num(R$NRtg_sd, 2),
+  "",
+  cell_ci(R, 1), pval(R$coefs$p[1]), num(R$R2_1, 3),
+  "",
+  sapply(2:5, function(i) cell_ci(R, i)), num(R$R2_2, 3), pval(R$p2),
+  "",
+  paste0(num(R$rmse0, 2), " / ", num(R$rmse1, 2), " / ", num(R$rmse2, 2))
+)
+
+tab3 <- data.frame(
+  항목 = c("팀(-시즌) 수", "Role diversity, 평균 (SD)", "Net rating SD",
+          "모형 1: Role diversity",
+          "  +0.1 nat당 추정치 (95% CI)", "  p", "  R²",
+          "모형 2: Role share (기준: Low-usage role player)",
+          paste0("  ", labels4, ", +10%p당 (95% CI)"), "  R²", "  역할 변수 결합 검정 p",
+          "예측력",
+          "  팀 단위 LOO RMSE: 평균 / 모형 1 / 모형 2"),
+  `2024–25 (주 분석)`     = col_of(R25),
+  `2025–26 (재현)`        = col_of(R26),
+  `두 시즌 합 (N = 60)`   = col_of(RPO),
+  check.names = FALSE
+)
+```
+
+**Table 3. 주 분석(2024–25)과 재현 분석(2025–26), 두 시즌 합 분석의 비교**
+
+```{r tab3-show, echo = FALSE}
+show_table(tab3)
+```
+
+주: 2024–25와 2025–26 열은 보통 OLS(t 기반 95% CI; 결합 검정은 전체 F검정)이다.
+두 시즌 합 열은 시즌 고정효과를 넣고 팀 단위 군집 표준오차(CR1, 자유도 29)로 CI와 p를 구했으며,
+결합 검정은 군집 분산을 쓴 Wald 검정이다. 예측력은 팀 단위 leave-one-out(두 시즌 합은 한 팀의 두 시즌을 함께 뺌)으로,
+'평균'은 절편(두 시즌 합은 시즌 평균)만 쓴 모형이다.
+
+## 8-3. 민감도 분석: 2025–26을 다시 군집한 역할 (Table S7)
+
+기준 방식(2024–25 역할 정의를 2025–26에 적용) 대신, 2025–26 선수만으로 3절과 같은 절차
+(표준화 → PCA 상위 4개 주성분 → k-평균 k = 5, 초기값 1,000개, seed 123 → 같은 이름 규칙)를 다시 적용해 역할을 정한다.
+
+```{r recluster}
+# name_clusters(): 3-5절과 같은 규칙으로 군집에 역할 이름을 붙인다 (그 시즌 안에서 표준화)
+name_clusters <- function(df, cl) {
+  pz <- aggregate(as.data.frame(scale(df[, pca_vars])), by = list(Cluster = cl), FUN = mean)
+  lb <- setNames(rep(NA_character_, 5), pz$Cluster)
+  pick <- function(col, fun) {
+    left <- pz[is.na(lb[as.character(pz$Cluster)]), ]
+    as.character(left$Cluster[fun(left[[col]])])
+  }
+  lb[pick("BLK_pct", which.max)] <- "InteriorBig"
+  lb[pick("USG_pct", which.max)] <- "PrimaryCreator"
+  lb[pick("USG_pct", which.min)] <- "LowUsageRole"
+  lb[pick("AST_pct", which.max)] <- "SecondaryPlaymaker"
+  lb[is.na(lb)]                  <- "OffBallScorer"
+  stopifnot(setequal(lb, role_names))
+  factor(lb[as.character(cl)], levels = role_names)
+}
+
+# [확인용] 같은 규칙을 2024–25에 적용하면 3-5절의 이름과 같아야 한다
+stopifnot(identical(as.character(name_clusters(players, players$Cluster)),
+                    as.character(players$Role)))
+
+# 2025–26 자체 군집 (3-7절의 km26_own)
+p26_own      <- p26
+p26_own$Role <- name_clusters(p26, km26_own$cluster)
+
+own_n <- rbind(`2025–26 기준 방식` = table(p26$Role),
+               `2025–26 재군집`    = table(p26_own$Role))
+colnames(own_n) <- role_labels[colnames(own_n)]
+own_n
+
+# 역할이 같게 붙은 선수 비율
+agree_26 <- mean(as.character(p26_own$Role) == as.character(p26$Role))
+
+# 재군집 역할로 팀 변수를 다시 만든다
+d26_own <- ts_own <- team_season("2025-26", p26_own)$dat
+d26_own <- add_units(d26_own)
+dpo_own <- add_units(rbind(dat_all[dat_all$Season == "2024-25", ], ts_own))
+dpo_own$Season <- factor(dpo_own$Season, levels = seasons_all)
+
+S26 <- fit_set(d26_own, FALSE, "2025-26, re-clustered")
+SPO <- fit_set(dpo_own, TRUE,  "Pooled, 2025-26 re-clustered")
+
+S7 <- do.call(rbind, lapply(list(R26, S26, RPO, SPO), function(R) {
+  data.frame(Sample = R$label, n = R$n,
+             H_mean = R$H_mean, H_sd = R$H_sd,
+             M1_est = R$coefs$Estimate[1], M1_lo = R$coefs$CI_low[1],
+             M1_hi = R$coefs$CI_high[1], M1_p = R$coefs$p[1],
+             M2_R2 = R$R2_2, M2_p = R$p2)
+}))
+save_csv(S7, "TableS7_reclustering.csv")
+
+tabS7 <- data.frame(
+  `표본`                      = c("2025–26", "2025–26", "두 시즌 합", "두 시즌 합"),
+  `2025–26 역할`              = rep(c("2024–25 정의 적용 (기준)", "2025–26 재군집"), 2),
+  `H′ 평균 (SD)`              = paste0(num(S7$H_mean, 2), " (", num(S7$H_sd, 2), ")"),
+  `모형 1 기울기 (+0.1 nat당)` = num(S7$M1_est, 2),
+  `95% CI`                    = ci_txt(S7$M1_lo, S7$M1_hi),
+  p                           = pval(S7$M1_p),
+  `모형 2 R²`                 = num(S7$M2_R2, 3),
+  `모형 2 결합 검정 p`        = pval(S7$M2_p),
+  check.names = FALSE
+)
+
+cat("2025–26 재군집과 기준 방식의 ARI:", round(ari_26, 2),
+    "/ 같은 역할로 분류된 선수 비율:", round(agree_26, 3), "\n")
+```
+
+**Table S7. 2025–26 역할을 다시 군집한 민감도 분석**
+
+```{r tabS7-show, echo = FALSE}
+show_table(tabS7)
+```
+
+---
+
+
+# 9. 원고 수치 대조
 
 원고의 숫자와 이번 실행 결과를 비교한다. **모든 행이 `TRUE`이면 원고와 같은 결과다.**
 하나라도 다르면 여기서 멈추고 알려 준다.
 
 ```{r check}
-# [최종 확인] 마지막 줄이 '일치: N / N'이면 끝
+# [최종 확인] 마지막 줄의 두 숫자가 같으면(모두 일치) 끝
 # 원고 값(원고)과 이번 실행 값(재실행, 같은 자릿수로 반올림)
 chk <- function(where, label, ms, x, d) {
-  data.frame(위치 = where, 항목 = label, 원고 = ms, 재실행 = round(unname(x), d))
+  data.frame(위치 = where, 항목 = label, 원고 = ms, 재실행 = round(x, d))
 }
 
-b1 <- function(m, v = "Div01") coef(m)[v]
-ci1 <- function(m, v = "Div01", j = 1) confint(m)[v, j]
-pv1 <- function(m, v = "Div01") summary(m)$coefficients[v, 4]
-
 check <- rbind(
-  # 표본 (Table S1)
-  chk("결과·Table S1", "분석 대상 팀-시즌 수",               60,    nrow(dat), 0),
-  chk("결과·Table S1", "역할 분류 선수 수 (2024–25)",        375,   nrow(players), 0),
-  chk("결과·Table S1", "역할 분류 선수 수 (2025–26)",        379,   nrow(p26), 0),
-  chk("결과·Table S1", "팀 집계 선수-팀 기록 (두 시즌)",     773,   nrow(stints_both), 0),
-  chk("방법",          "주성분 4개 누적 설명 분산 (%)",      84.6,  100 * summary(pca)$importance[3, 4], 1),
-  # 역할 (Table S3)
-  chk("결과·Table S3", "Off-ball scorer 선수 수 (2024–25)",  108,   sum(players$Role == "OffBallScorer"), 0),
-  chk("결과·Table S3", "Off-ball scorer 선수 수 (2025–26)",  118,   sum(p26$Role == "OffBallScorer"), 0),
-  chk("결과·Table S3", "Primary creator 선수 수 (2025–26)",  60,    sum(p26$Role == "PrimaryCreator"), 0),
-  chk("결과·Table S3", "Interior big BLK%",                  4.33,  prof$BLK_pct[4], 2),
-  chk("결과·Table S3", "군집 부트스트랩 ARI 평균",           0.59,  mean(boot_ari), 2),
-  chk("방법·Table S3", "2025–26 자체 군집과의 ARI",          0.55,  ari_26, 2),
-  # 기술통계 (Table 1)
-  chk("결과·Table 1",  "Role diversity 평균 (nat)",          1.46,  mean(dat$RoleDiversity), 2),
-  chk("결과·Table 1",  "Role diversity SD",                  0.12,  sd(dat$RoleDiversity), 2),
-  chk("결과·Table 1",  "Roster size 평균",                   12.9,  mean(dat$TotalPlayers), 1),
-  chk("결과·Table 1",  "Roster size SD",                     1.7,   sd(dat$TotalPlayers), 1),
-  # 주 분석 (Table 2)
-  chk("초록·Table 2",  "모형 1 기울기 (+0.1 nat당)",         -0.43, b1(m1), 2),
-  chk("초록·Table 2",  "모형 1 95% CI 하한",                 -1.83, ci1(m1), 2),
-  chk("초록·Table 2",  "모형 1 95% CI 상한",                 0.97,  ci1(m1, j = 2), 2),
-  chk("결과·Table 2",  "모형 1 p",                           0.545, pv1(m1), 3),
-  chk("결과·Table 2",  "모형 1 R²",                          0.006, fits$R2[1], 3),
-  chk("초록·Table 2",  "모형 2 R²",                          0.007, fits$R2[2], 3),
-  chk("초록·Table 2",  "모형 2 역할 변수 F검정 p",           0.982, fits$F_p[2], 3),
-  chk("결과·Table 2",  "Primary creator 계수 (모형 2)",      0.97,  b1(m2, "PrimaryCreator_10"), 2),
-  chk("결과·Table 2",  "Interior big 계수 (모형 2)",         0.27,  b1(m2, "InteriorBig_10"), 2),
-  chk("결과·Table 2",  "시즌 고정효과 (모형 1)",             -0.13, coef(m1)[grep("^Season", names(coef(m1)))], 2),
-  chk("결과·Table 2",  "팀 단위 CV RMSE: 시즌 평균 모형",    6.24,  rmse_null, 2),
-  chk("결과·Table 2",  "팀 단위 CV RMSE: 모형 1",            6.35,  fits$LOOCV_RMSE[1], 2),
-  chk("결과·Table 2",  "팀 단위 CV RMSE: 모형 2",            6.82,  fits$LOOCV_RMSE[2], 2),
-  # 결과의 견고성
-  chk("결과",          "팀 부트스트랩 95% 구간 하한",        -1.57, boot_ci[1], 2),
-  chk("결과",          "팀 부트스트랩 95% 구간 상한",        1.23,  boot_ci[2], 2),
-  chk("결과",          "군집 표준오차 CI 하한",              -1.84, ci_cl[1], 2),
-  chk("결과",          "군집 표준오차 CI 상한",              0.98,  ci_cl[2], 2),
-  chk("결과",          "Spearman ρ",                         0.02,  sp$estimate, 2),
-  chk("결과",          "보스턴(2024–25) 제외 기울기",        0.08,  b1(m1_drop), 2),
-  # 출전시간 기준 (Table S4)
-  chk("초록·Table S4", "모형 2m R²",                         0.159, fits$R2[4], 3),
-  chk("초록·Table S4", "모형 2m 역할 변수 F검정 p",          0.049, fits$F_p[4], 3),
-  chk("결과·Table S4", "모형 2m 팀 단위 CV RMSE",            6.25,  fits$LOOCV_RMSE[4], 2),
-  chk("결과·Table S4", "모형 1m 기울기",                     -0.17, b1(m1m, "Div01_min"), 2),
-  # 추가 민감도 (Table S5–S7)
-  chk("결과·Table S5", "2차항 계수",                         0.89,  coef(m1q)[3], 2),
-  chk("결과·Table S5", "2차항 p",                            0.054, summary(m1q)$coefficients[3, 4], 3),
-  chk("결과·Table S5", "팀 BPM 모형 다양성 계수",            0.04,  b1(m1b), 2),
-  chk("결과·Table S5", "팀 BPM과 Net rating 상관 r",         0.99,  r_bpm_nrtg, 2),
-  chk("결과·Table S6", "k = 4 기울기",                       0.34,  S6$Estimate[1], 2),
-  chk("결과·Table S6", "k = 6 기울기",                       -0.20, S6$Estimate[3], 2),
-  chk("결과·Table S7", "2024–25 모형 1 기울기",              -0.61, S7$M1_est[1], 2),
-  chk("결과·Table S7", "2025–26 모형 1 기울기",              -0.27, S7$M1_est[2], 2),
-  chk("결과·Table S7", "2025–26 모형 2 R²",                  0.078, S7$M2_R2[2], 3),
+  # 표본과 역할 분류
+  chk("결과·Table S1", "분석 대상 팀 수",                30,    nrow(dat), 0),
+  chk("결과·Table S1", "역할 분류 선수 수",              375,   nrow(players), 0),
+  chk("결과·Table S1", "팀 집계 선수-팀 기록",           387,   nrow(stints), 0),
+  chk("방법",          "주성분 4개 누적 설명 분산 (%)",  84.6,  100 * summary(pca)$importance[3, 4], 1),
+  chk("결과·Table S3", "Off-ball scorer 선수 수",        108,   sum(players$Role == "OffBallScorer"), 0),
+  chk("결과·Table S3", "Primary creator 선수 수",        58,    sum(players$Role == "PrimaryCreator"), 0),
+  chk("결과·Table S3", "Interior big BLK%",              4.33,  prof$BLK_pct[4], 2),
+  chk("결과·Table S3", "군집 부트스트랩 ARI 평균",       0.59,  mean(boot_ari), 2),
+
+  # Table 1
+  chk("결과·Table 1",  "Role diversity 평균 (nat)",      1.48,  mean(dat$RoleDiversity), 2),
+  chk("결과·Table 1",  "Role diversity SD",              0.11,  sd(dat$RoleDiversity), 2),
+  chk("결과·Table 1",  "Roster size 평균",               12.9,  mean(dat$TotalPlayers), 1),
+
+  # Table 2
+  chk("초록·Table 2",  "모형 1 기울기 (+0.1 nat당)",     -0.61, coef(m1)[2], 2),
+  chk("초록·Table 2",  "모형 1 95% CI 하한",             -2.72, confint(m1)[2, 1], 2),
+  chk("초록·Table 2",  "모형 1 95% CI 상한",             1.49,  confint(m1)[2, 2], 2),
+  chk("결과·Table 2",  "모형 1 p",                       0.554, summary(m1)$coefficients[2, 4], 3),
+  chk("결과·Table 2",  "모형 1 R²",                      0.013, fits$R2[1], 3),
+  chk("초록·Table 2",  "모형 2 R²",                      0.118, fits$R2[2], 3),
+  chk("초록·Table 2",  "모형 2 전체 F검정 p",            0.516, fits$F_p[2], 3),
+  chk("결과·Table 2",  "Primary creator 계수 (모형 2)",  1.31,  coef(m2)[2], 2),
+  chk("결과·Table 2",  "Interior big 계수 (모형 2)",     2.11,  coef(m2)[5], 2),
+  chk("결과·Table 2",  "LOOCV RMSE: 평균 모형",          6.13,  rmse_null, 2),
+  chk("결과·Table 2",  "LOOCV RMSE: 모형 1",             6.50,  fits$LOOCV_RMSE[1], 2),
+  chk("결과·Table 2",  "LOOCV RMSE: 모형 2",             6.90,  fits$LOOCV_RMSE[2], 2),
+
+  # 견고성 점검
+  chk("결과",          "부트스트랩 95% 구간 하한",       -2.07, boot_ci[1], 2),
+  chk("결과",          "부트스트랩 95% 구간 상한",       2.46,  boot_ci[2], 2),
+  chk("결과",          "Spearman ρ",                     -0.03, sp$estimate, 2),
+  chk("결과",          "보스턴 제외 기울기",             0.82,  coef(m1_drop)[2], 2),
+
+  # Table S4
+  chk("초록·Table S4", "모형 2m 수정 R²",                0.186, fits$Adj_R2[4], 3),
+  chk("초록·Table S4", "모형 2m 전체 F검정 p",           0.056, fits$F_p[4], 3),
+  chk("결과·Table S4", "모형 2m LOOCV RMSE",             5.83,  fits$LOOCV_RMSE[4], 2),
+  chk("결과·Table S4", "모형 1m 기울기",                 -0.27, coef(m1m)[2], 2),
+
+  # Table S5
+  chk("결과·Table S5", "2차항 계수",                     0.79,  coef(m1q)[3], 2),
+  chk("결과·Table S5", "2차항 p",                        0.203, summary(m1q)$coefficients[3, 4], 3),
+  chk("결과·Table S5", "팀 BPM 모형 다양성 계수",        0.13,  coef(m1b)[2], 2),
+  chk("결과·Table S5", "팀 BPM과 Net rating 상관 r",     0.99,  r_bpm_nrtg, 2),
+  chk("결과·Table S5", "모형 2b Primary creator 계수",   -0.59, coef(m2b)[2], 2),
+
+  # Table S6
+  chk("결과·Table S6", "k = 4 기울기",                   -0.37, S6$Estimate[1], 2),
+  chk("결과·Table S6", "k = 6 기울기",                   -0.55, S6$Estimate[3], 2),
+
   # 검정력
-  chk("방법·결과",     "검정력: 모형 1 최소 R²",             0.12,  pw$min_R2[1], 2),
-  chk("방법·결과",     "검정력: 모형 2 최소 R²",             0.18,  pw$min_R2[2], 2)
+  chk("방법·결과",     "검정력: 모형 1 최소 R²",         0.22,  pw$min_R2[1], 2),
+  chk("방법·결과",     "검정력: 모형 2 최소 R²",         0.32,  pw$min_R2[2], 2),
+  chk("방법·결과",     "검정력: 모형 1 최소 f²",         0.28,  pw$min_f2[1], 2),
+  chk("방법·결과",     "검정력: 모형 2 최소 f²",         0.48,  pw$min_f2[2], 2),
+
+  # 재현 분석 (Table 3, S1, S7)
+  chk("방법·Table S1", "2025–26 역할 분류 선수 수",      379,   nrow(p26), 0),
+  chk("결과·Table S1", "2025–26 팀 집계 선수-팀 기록",   386,   nrow(ts[["2025-26"]]$stints), 0),
+  chk("결과·Table 3",  "2025–26 Role diversity 평균",    1.44,  R26$H_mean, 2),
+  chk("초록·Table 3",  "2025–26 모형 1 기울기",          -0.27, R26$coefs$Estimate[1], 2),
+  chk("초록·Table 3",  "2025–26 모형 1 95% CI 하한",     -2.26, R26$coefs$CI_low[1], 2),
+  chk("초록·Table 3",  "2025–26 모형 1 95% CI 상한",     1.72,  R26$coefs$CI_high[1], 2),
+  chk("결과·Table 3",  "2025–26 모형 1 p",               0.783, R26$coefs$p[1], 3),
+  chk("초록·Table 3",  "2025–26 모형 2 R²",              0.078, R26$R2_2, 3),
+  chk("초록·Table 3",  "2025–26 모형 2 전체 F검정 p",    0.718, R26$p2, 3),
+  chk("결과·Table 3",  "2025–26 LOO RMSE: 평균 모형",    6.35,  R26$rmse0, 2),
+  chk("결과·Table 3",  "2025–26 LOO RMSE: 모형 1",       6.46,  R26$rmse1, 2),
+  chk("결과·Table 3",  "2025–26 LOO RMSE: 모형 2",       6.95,  R26$rmse2, 2),
+  chk("초록·Table 3",  "두 시즌 합 모형 1 기울기",       -0.43, RPO$coefs$Estimate[1], 2),
+  chk("초록·Table 3",  "두 시즌 합 군집 CI 하한",        -1.84, RPO$coefs$CI_low[1], 2),
+  chk("초록·Table 3",  "두 시즌 합 군집 CI 상한",        0.98,  RPO$coefs$CI_high[1], 2),
+  chk("결과·Table 3",  "두 시즌 합 모형 1 p",            0.541, RPO$coefs$p[1], 3),
+  chk("결과·Table 3",  "두 시즌 합 모형 2 R²",           0.007, RPO$R2_2, 3),
+  chk("결과·Table 3",  "두 시즌 합 모형 2 Wald p",       0.991, RPO$p2, 3),
+  chk("방법·Table S7", "재군집과 기준 방식 ARI",         0.55,  ari_26, 2),
+  chk("결과·Table S7", "같은 역할로 분류된 비율 (%)",    62.5,  100 * agree_26, 1),
+  chk("결과·Table S7", "재군집 2025–26 모형 1 기울기",   -1.01, S26$coefs$Estimate[1], 2),
+  chk("결과·Table S7", "재군집 2025–26 모형 1 p",        0.345, S26$coefs$p[1], 3),
+  chk("결과·Table S7", "재군집 2025–26 모형 2 R²",       0.255, S26$R2_2, 3),
+  chk("결과·Table S7", "재군집 2025–26 모형 2 p",        0.105, S26$p2, 3),
+  chk("결과·Table S7", "재군집 두 시즌 합 기울기",       -0.81, SPO$coefs$Estimate[1], 2),
+  chk("결과·Table S7", "재군집 두 시즌 합 p",            0.277, SPO$coefs$p[1], 3)
 )
 
 check$일치 <- abs(check$원고 - check$재실행) < 1e-9
@@ -1793,7 +1975,7 @@ stopifnot(
 
 ---
 
-# 9. 실행 환경 기록
+# 10. 실행 환경 기록
 
 ```{r session}
 # [기록용] 넘어가도 됨

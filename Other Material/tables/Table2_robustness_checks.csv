@@ -1,21 +1,17 @@
 "Statistic","Value"
-"M1 bootstrap CI low",-1.56916988414621
-"M1 bootstrap CI high",1.23075513008187
-"M1 cluster-robust SE",0.688936744815661
-"M1 cluster-robust CI low",-1.83539170917287
-"M1 cluster-robust CI high",0.982675994929934
-"M1 cluster-robust p",0.540837508946308
-"Spearman rho",0.0207783198499656
-"Spearman p",0.874788217986283
-"VIF M2 Primary creator",2.15701240297353
-"VIF M2 Secondary playmaker",2.64535552313552
-"VIF M2 Off-ball scorer",1.87647326913624
-"VIF M2 Interior big",1.47070520177185
-"VIF M2-min Primary creator",2.3665667926108
-"VIF M2-min Secondary playmaker",2.88056046366487
-"VIF M2-min Off-ball scorer",2.03514091000395
-"VIF M2-min Interior big",1.25280195740916
-"M1 without BOS 2024-25 slope",0.0780870842044717
-"M1 without BOS 2024-25 CI low",-1.47195335215634
-"M1 without BOS 2024-25 CI high",1.62812752056529
-"M1 without BOS 2024-25 p",0.919975883841885
+"M1 bootstrap CI low",-2.07262073570829
+"M1 bootstrap CI high",2.45513750482731
+"Spearman rho",-0.0349354703798179
+"Spearman p",0.854582726714941
+"VIF M2 Primary creator",2.11721738513437
+"VIF M2 Secondary playmaker",2.69809705627655
+"VIF M2 Off-ball scorer",1.53365183890462
+"VIF M2 Interior big",1.44676237766053
+"VIF M2-min Primary creator",2.05445509177332
+"VIF M2-min Secondary playmaker",2.26915911813999
+"VIF M2-min Off-ball scorer",1.50847887015961
+"VIF M2-min Interior big",1.11616008788105
+"M1 without BOS slope",0.822320058342805
+"M1 without BOS CI low",-1.90316257448789
+"M1 without BOS CI high",3.5478026911735
+"M1 without BOS p",0.541059734835661

@@ -38,7 +38,7 @@ player_roles.csv,  OffBallScorer,"Off-ball scorer: 3PA 높고 어시스트 낮�
 player_roles.csv,  InteriorBig,"Interior big: 리바운드·블록·TS% 높음 (예: Ivica Zubac, Brook Lopez, Karl-Anthony Towns)",,
 player_roles.csv,  LowUsageRole,"Low-usage role player: 사용률 가장 낮음. 회귀모형의 기준 범주 (예: Josh Hart, Jaden McDaniels, Toumani Camara)",,
 team_analysis_data.csv,(전체 파일),팀-시즌 단위 분석 자료 (60행 = 30개 팀 × 2시즌). 4절이 생성. teams_selected.csv의 열 포함,,
-team_analysis_data.csv,Season,시즌 (2024-25 또는 2025-26). 1행 = 한 팀의 한 시즌,범주,"시즌 고정효과, 시즌별 분석"
+team_analysis_data.csv,Season,시즌 (2024-25 또는 2025-26). 1행 = 한 팀의 한 시즌,범주,"주 분석은 2024-25 행(30팀)만 사용; 재현 분석은 2025-26 행, 두 시즌 합 분석은 60행 전체(시즌 고정효과)"
 team_analysis_data.csv,PrimaryCreator … LowUsageRole,해당 팀에서 MP ≥ 500인 선수 중 각 역할 선수 수 (5개 열),명,Table 1 Role count
 team_analysis_data.csv,TotalPlayers,해당 팀에서 MP ≥ 500인 선수 수 (Roster size),명,Table 1
 team_analysis_data.csv,TotalMinutes,위 선수들의 해당 팀 출전시간 합,분,출전시간 기준 비중의 분모
