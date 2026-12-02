@@ -31,7 +31,7 @@ CSV 내용을 아래 이름으로 `Input_data/raw/` 폴더에 저장한다(두 �
 1. R(4.0 이상, 분석은 4.3.3)과 RStudio를 설치한다.
 2. RStudio에서 `Code/run_all_analysis.Rmd`를 열고 **Knit**을 누른다.
    필요한 패키지(ggplot2, ggrepel)는 자동으로 설치된다.
-3. `Code/run_all_analysis.html`이 만들어진다. 마지막 "원고 수치 대조" 표가 모두 `TRUE`(81개)이면 논문과 같은 결과다.
+3. `Code/run_all_analysis.html`이 만들어진다. 마지막 "원고 수치 대조" 표가 모두 `TRUE`(86개)이면 논문과 같은 결과다.
 
 ## 3. 폴더 구조
 

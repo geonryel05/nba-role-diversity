@@ -1888,6 +1888,22 @@ pw_po$min_f2      <- mapply(min_f2, pw_po$u, pw_po$v)
 pw_po$min_R2      <- pw_po$min_f2 / (1 + pw_po$min_f2)
 pw_po$observed_R2 <- c(RPO$R2_1, RPO$R2_2)
 
+# ---- 모형 1의 최소 검출 효과를 'Role diversity 1 SD당 Net rating 차이'로 환산 ----
+# 예측변수 1개이므로 최소 f²는 편상관 r = sqrt(f² / (1 + f²))에 해당한다.
+# 기울기(1 SD당) = r × SD(NRtg 잔차) / SD(H′ 잔차) × SD(H′); 잔차는 시즌 고정효과를 뺀 값(주 분석은 원값)
+mde_perSD <- function(f2, y, x, season = NULL) {
+  r <- sqrt(f2 / (1 + f2))
+  if (is.null(season)) { ry <- y; rx <- x } else {
+    ry <- resid(lm(y ~ season)); rx <- resid(lm(x ~ season))
+  }
+  r * sd(ry) / sd(rx) * sd(x)
+}
+mde_sd <- c(
+  main   = mde_perSD(pw$min_f2[1], dat$NRtg, dat$RoleDiversity),
+  pooled = mde_perSD(pw_po$min_f2[1], dpo$NRtg, dpo$RoleDiversity, dpo$Season)
+)
+round(mde_sd, 2)   # 이보다 큰 기울기(1 SD당 Net rating 점수)는 검정력 80%로 검출된다
+
 # 7-4절의 검정력 표에 두 시즌 합 행을 더해 다시 저장
 save_csv(rbind(pw, pw_po), "power_sensitivity.csv")
 
@@ -2070,7 +2086,12 @@ check <- rbind(
   chk("결과·Table S8", "팀 FE 모형 1 CI 상한",           2.15,  FE$coefs$CI_high[1], 2),
   chk("결과·Table S8", "팀 FE 모형 1 p",                 0.607, FE$coefs$p[1], 3),
   chk("결과·Table S8", "팀 FE 모형 2 결합 검정 p",       0.738, FE$p2, 3),
-  chk("결과",          "팀 안 H′ 변화 SD",               0.15,  within_sd[["H"]], 2)
+  chk("결과",          "팀 안 H′ 변화 SD",               0.15,  within_sd[["H"]], 2),
+  chk("결과·고찰",     "주 분석 MDE (1 SD당 NRtg)",       2.8,   mde_sd[["main"]], 1),
+  chk("결과·고찰",     "두 시즌 합 MDE (1 SD당 NRtg)",    2.1,   mde_sd[["pooled"]], 1),
+  chk("결과",          "주 분석 1 SD당 CI 하한",          -3.00, per_sd$CI_low_perSD[1], 2),
+  chk("결과",          "주 분석 1 SD당 CI 상한",          1.64,  per_sd$CI_high_perSD[1], 2),
+  chk("결과",          "주 분석 Role diversity SD",       0.11,  R25$H_sd, 2)
 )
 
 check$일치 <- abs(check$원고 - check$재실행) < 1e-9
